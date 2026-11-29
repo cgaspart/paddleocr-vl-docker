@@ -18,10 +18,11 @@ that supports CUDA 13. The image is an 11.7 GB download.
 ```sh
 curl -O https://raw.githubusercontent.com/cgaspart/paddleocr-vl-docker/main/start.sh
 docker run --gpus all -p 8080:8080 -v "$PWD/start.sh:/start.sh:ro" \
-  ghcr.io/cgaspart/paddleocr-vl:paddleocr3.8-nvidia-gpu-v1 sh /start.sh
+  ghcr.io/cgaspart/paddleocr-vl:latest sh /start.sh
 ```
 
-The published `v1` image predates `start.sh`, so mount it as above. An image built from this repo runs it by
+The published image predates `start.sh`, so mount it as above (`latest` is the same image as
+`paddleocr3.8-nvidia-gpu-v1`). An image built from this repo runs it by
 default (`docker run --gpus all -p 8080:8080 <image>`).
 
 It is ready once `curl -sf http://localhost:8080/docs` answers (about 2 minutes on a 3090 while the models load onto the GPU).
