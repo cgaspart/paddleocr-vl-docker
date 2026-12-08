@@ -15,17 +15,24 @@ Built and used in production by [papertight](https://papertight.app) to read sca
 Needs an NVIDIA GPU with about 10 GB of free VRAM (tested on RTX 3090, RTX 4090 and L4) and a host driver
 that supports CUDA 13. The image is an 11.7 GB download.
 
+> **Security note:** PaddleX HTTP serving has **no built-in authentication** and should never be published directly on a public interface. Always bind to loopback (`-p 127.0.0.1:8080:8080`) and reach it through an SSH tunnel or an authenticated reverse proxy. Using `-p 8080:8080` binds `0.0.0.0` and bypasses Linux host firewalls such as UFW and firewalld.
+
+Build from this repository (recommended) and run with loopback-only port binding:
+
 ```sh
-curl -O https://raw.githubusercontent.com/cgaspart/paddleocr-vl-docker/main/start.sh
-docker run --gpus all -p 8080:8080 -v "$PWD/start.sh:/start.sh:ro" \
-  ghcr.io/cgaspart/paddleocr-vl:latest sh /start.sh
+docker build -t paddleocr-vl .
+docker run --gpus all -p 127.0.0.1:8080:8080 paddleocr-vl
 ```
 
-The published image predates `start.sh`, so mount it as above (`latest` is the same image as
-`paddleocr3.8-nvidia-gpu-v1`). An image built from this repo runs it by
-default (`docker run --gpus all -p 8080:8080 <image>`).
+If you run a prebuilt GHCR image, pin it by immutable `@sha256:` digest rather than `:latest`, and avoid executing unpinned scripts directly from `main`. If mounting `start.sh` into the legacy `paddleocr3.8-nvidia-gpu-v1` image, verify your local copy of `start.sh` from a pinned commit before mounting it read-only:
 
-It is ready once `curl -sf http://localhost:8080/docs` answers (about 2 minutes on a 3090 while the models load onto the GPU).
+```sh
+docker run --gpus all -p 127.0.0.1:8080:8080 -v "$PWD/start.sh:/start.sh:ro" \
+  ghcr.io/cgaspart/paddleocr-vl@sha256:3750b1abf4acc6baae319b86691b0c495121306a8a411b86299d394deac93388 \
+  sh /start.sh
+```
+
+It is ready once `curl -sf http://127.0.0.1:8080/docs` answers (about 2 minutes on a 3090 while the models load onto the GPU).
 
 ## Read a page
 
@@ -57,9 +64,10 @@ The build downloads the models listed in the pipeline config and fails if any is
 ## What's inside
 
 - Base: Baidu's official `paddleocr-vl:paddleocr3.8-nvidia-gpu` image, pinned by digest
+- Non-root runtime user (`paddleocr`)
 - vLLM in its own venv (`/opt/genai`), so its torch never clashes with Paddle's
-- PaddleX serving, with the pipeline config pointed at the local vLLM (`/root/paddleocr-vl.yaml`)
-- All weights under `/opt/paddle-cache`, with Hugging Face and PaddleX set to offline
+- PaddleX serving, with the pipeline config pointed at the local vLLM (`/opt/paddleocr-vl.yaml`)
+- All weights under `/opt/paddle-cache`, with Hugging Face and PaddleX set to offline and SHA-256 digests logged at build time
 
 ## Licence
 

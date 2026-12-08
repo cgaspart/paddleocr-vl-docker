@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint scripts and Dockerfile invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check shell script syntax and ShellCheck
+        run: |
+          sh -n start.sh
+          shellcheck start.sh
+      - name: Check Python script syntax
+        run: python3 -m py_compile fetch_models.py
+      - name: Check Dockerfile security invariants
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+
+          text = Path("Dockerfile").read_text(encoding="utf-8")
+          froms = [l.strip() for l in text.splitlines() if l.strip().upper().startswith("FROM ")]
+          assert froms, "Dockerfile must declare FROM"
+          for line in froms:
+              assert "@sha256:" in line, f"Base image must be pinned by digest: {line}"
+          users = [l.strip().split()[1] for l in text.splitlines() if l.strip().upper().startswith("USER ")]
+          assert users and users[-1] != "root" and users[-1] != "0", f"Final USER must be non-root, got {users}"
+          print("Dockerfile security invariants passed:", users[-1])
+          EOF
